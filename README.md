@@ -29,11 +29,61 @@ python scripts/run_slice6.py             # slice 6 (~10 s on CPU)
 python scripts/run_slice9.py             # slice 9 pooled calibration (~10 s; --posthoc ~10 s)
 python scripts/run_slice10.py            # slice 10 pooled after the weekly de-seasonaliser (~15 s)
 python scripts/run_slice11.py            # slice 11 longer de-seasonaliser memory (~13 s)
+python scripts/run_slice12.py            # slice 12 t(5) replication of slice 11, 30 fresh seeds (~35 s; --posthoc <1 s)
 ```
 
 CI: `.github/workflows/tests.yml` runs pytest on push / PR (Python 3.11 and 3.12).
 
 ---
+
+## Slice 12 (t(5) replication of the longer memory): the gain does not replicate, ships OFF
+
+Slice 11 decided `forgetting = 0.999` on t(3) noise only (OFF) and reported, without deciding, a t(5) gain of +0.031
+event F1 on 8/10 seeds. Its weakness section said that needed its own pre-registered test on fresh seeds; slice 12
+is that test, with three times the seeds (800-829) and slice 11's harness unchanged (each row now also keeps event
+precision and recall). `src/anomaly_lite/slice12_eval.py`, `python scripts/run_slice12.py` (~35 s).
+
+The rules, committed before the run (`PREREGISTERED`):
+
+- **H1:** on `weekend_t5`, F1(0.999 - 0.995) > 0 on average, better on >= 20/30 seeds, and a one-sided exact sign
+  test p < 0.05. A default applies to every stream, so Gaussian and t3 must both be non-inferior (mean F1 change
+  >= -0.01), and the t5 FAR must stay <= 0.0075.
+- **H2:** slice 6's guardrail under the forgetting H1 picks.
+- **Expectation** (dev seeds 153-155: t5 better on 1 of 3, mean -0.086): H1 fails; H2 fails.
+
+| scenario | event F1 0.995 / 0.999 | seeds better | precision | recall | test FAR | threshold |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| weekend | 0.843 / 0.845 | 18/30 | 0.863 / 0.869 | 0.842 / 0.843 | 0.0057 / 0.0051 | 2.99 / 2.99 |
+| weekend_t3 | 0.705 / 0.694 | 13/30 | 0.743 / 0.718 | 0.698 / 0.701 | 0.0057 / 0.0064 | 4.47 / 4.18 |
+| weekend_t5 | 0.791 / 0.798 | 19/30 | 0.844 / 0.832 | 0.762 / 0.789 | 0.0044 / 0.0050 | 3.65 / 3.50 |
+
+- **H1 fails, so forgetting stays 0.995.** The t5 gain shrinks from slice 11's +0.031 to +0.007. It is better on
+  19/30 seeds (one short of the bar; sign test p = 0.100). The t3 non-inferiority part fails on its own as well
+  (-0.011). Gaussian +0.002; t5 FAR 0.0050, inside the cap.
+- **H2 fails** with margin -0.037 at 0.995. Slices 6-12 have now all missed this line.
+- The expectation held on both. Its dev-seed size (-0.086) was far too pessimistic: three seeds give the sign
+  at best.
+
+### Post-hoc reading (decides nothing; `python scripts/run_slice12.py --posthoc`, `artifacts/slice12_posthoc_pooled.csv`)
+
+| scenario | slice 11 + 12 seeds | F1 change 0.999 - 0.995 | bootstrap 95% CI | better / worse |
+| --- | ---: | ---: | --- | ---: |
+| weekend | 40 | +0.002 | [-0.009, 0.013] | 23 / 16 |
+| weekend_t3 | 40 | -0.006 | [-0.028, 0.016] | 17 / 22 |
+| weekend_t5 | 40 | +0.013 | [-0.007, 0.033] | 27 / 13 |
+
+- Pooled over 40 seeds, every CI straddles zero. The longer memory has no detectable effect on any stream.
+- On slice 12's t5 seeds the F1 change is recall (+0.027) bought with precision (-0.012). The threshold drops
+  (3.65 → 3.50), so the longer memory lets more points through rather than producing a cleaner residual.
+- So the de-seasonaliser's memory is not the lever for heavy tails. Slices 6-12 point at the residual's tails
+  themselves (the threshold's rank, the robust scale) rather than its weekly shape.
+
+### Weaknesses
+
+- One stream family and one alternative value (0.999); a value between (e.g. 0.998) is not tested and, given the
+  pooled CIs, is unlikely to be worth a slice of its own.
+- The sign test ignores effect size. A one-sided paired t-test on the same 30 t5 seeds reads the same (p = 0.30;
+  mean +0.007 against a per-seed sd of 0.070), but it was not the pre-registered rule.
 
 ## Slice 11 (longer memory for the weekly de-seasonaliser): one seed carries the gain, ships OFF
 
