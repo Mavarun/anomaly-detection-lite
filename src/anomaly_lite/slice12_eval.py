@@ -107,3 +107,27 @@ def decide(df: pd.DataFrame) -> dict:
             "t5_f995_far": float(t5.f995_far.mean()), "gauss_f1_diff": float(dg.mean()),
             "t3_f1_diff": float(d3.mean()), "arm": arm, "t3_f1": t3_f1, "gauss_f1": g_f1,
             "guardrail_margin": t3_f1 - (g_f1 - 0.10), "H2": bool(t3_f1 >= g_f1 - 0.10)}
+
+
+def posthoc_pooled(df11: pd.DataFrame, df12: pd.DataFrame, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """Post-hoc, decides nothing: slice 11 + slice 12 seeds pooled (40 per stream).
+
+    Mean event-F1(f999 - f995) per scenario with a percentile bootstrap 95% CI over seeds, the
+    seed win / loss counts, and (slice 12 seeds only, since slice 11 did not keep them) the
+    precision and recall changes that make up the F1 change.
+    """
+    rng = np.random.default_rng(seed)
+    pooled = pd.concat([df11.assign(slice=11), df12.assign(slice=12)], ignore_index=True)
+    rows = []
+    for sc, g in pooled.groupby("scenario", sort=True):
+        d = (g.f999_f1 - g.f995_f1).to_numpy()
+        boots = rng.choice(d, size=(n_boot, len(d)), replace=True).mean(axis=1)
+        lo, hi = np.percentile(boots, [2.5, 97.5])
+        g12 = g[g["slice"] == 12]
+        rows.append({"scenario": sc, "n_seeds": len(d), "f1_diff": float(d.mean()), "ci_lo": float(lo),
+                     "ci_hi": float(hi), "better": int((d > 0).sum()), "worse": int((d < 0).sum()),
+                     "slice11_diff": float(d[(g["slice"] == 11).to_numpy()].mean()),
+                     "slice12_diff": float(d[(g["slice"] == 12).to_numpy()].mean()),
+                     "precision_diff_s12": float((g12.f999_precision - g12.f995_precision).mean()),
+                     "recall_diff_s12": float((g12.f999_recall - g12.f995_recall).mean())})
+    return pd.DataFrame(rows)
