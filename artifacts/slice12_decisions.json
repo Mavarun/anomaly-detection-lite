@@ -1,0 +1,24 @@
+{
+  "preregistered": {
+    "H1_t5_replication": "The weekly de-seasonaliser's default forgetting switches 0.995 -> 0.999 iff, with robust_z and the calibration-window quantile threshold over fresh seeds 800-829: on 'weekend_t5' mean event-F1(f999 - f995) > 0 with f999 better on >= 20 of 30 seeds AND a one-sided exact sign test (ties dropped) p < 0.05; AND non-inferiority on the other streams: mean event-F1(f999 - f995) >= -0.01 on Gaussian 'weekend' and on 'weekend_t3'; AND f999's mean false-alarm rate on normal 'weekend_t5' test points is <= 0.0075.",
+    "H2_guardrail": "Under the forgetting H1 picks, robust_z mean F1 on 'weekend_t3' >= mean F1 on 'weekend' - 0.10.",
+    "expectation": "Written before the run, from dev seeds 153-155 (t5 better on 1 of 3, mean -0.086; Gaussian -0.049; t3 -0.077): H1 fails - slice 11's t5 gain was a 10-seed fluctuation - and H2 fails as in slices 6-11.",
+    "reported_not_decided": "event precision / recall per arm, thresholds and FARs; slice 11 + 12 pooled (40 seeds)."
+  },
+  "decision": {
+    "H1": false,
+    "t5_f1_diff": 0.006779314721700428,
+    "t5_seeds_better": 19,
+    "t5_seeds_worse": 11,
+    "t5_sign_p": 0.10024421103298667,
+    "t5_f999_far": 0.005004226504501029,
+    "t5_f995_far": 0.004370541264469314,
+    "gauss_f1_diff": 0.0020540706021038744,
+    "t3_f1_diff": -0.011082079983818044,
+    "arm": "f995",
+    "t3_f1": 0.7052290772692087,
+    "gauss_f1": 0.8425284042867858,
+    "guardrail_margin": -0.0372993270175771,
+    "H2": false
+  }
+}
