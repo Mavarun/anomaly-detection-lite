@@ -30,11 +30,67 @@ python scripts/run_slice9.py             # slice 9 pooled calibration (~10 s; --
 python scripts/run_slice10.py            # slice 10 pooled after the weekly de-seasonaliser (~15 s)
 python scripts/run_slice11.py            # slice 11 longer de-seasonaliser memory (~13 s)
 python scripts/run_slice12.py            # slice 12 t(5) replication of slice 11, 30 fresh seeds (~35 s; --posthoc <1 s)
+python scripts/run_slice13.py            # slice 13 robust_z scale window 200 vs 600, 30 fresh seeds (~80 s; --posthoc <1 s)
 ```
 
 CI: `.github/workflows/tests.yml` runs pytest on push / PR (Python 3.11 and 3.12).
 
 ---
+
+## Slice 13 (longer robust-scale window): a positive mean that misses the pre-registered bar, ships OFF
+
+Slice 12's post-hoc reading pointed at the residual's tails, either the threshold's rank or the robust scale, as the
+lever for heavy-tailed noise. Slices 7-10 tested the rank. Slice 13 tests the scale. robust_z divides by 1.4826 x
+MAD over a trailing 200-point window. Under t(3) noise that scale is itself noisy, and every dip in it inflates an
+ordinary point's z-score. A 600-point window should cut the MAD's noise by about sqrt(3), at the cost of slower
+adaptation to the slow variance drift. The harness is slice 12's with only `RobustZDetector(window=...)` changed.
+Fresh seeds 900-929; `src/anomaly_lite/slice13_eval.py`, `python scripts/run_slice13.py` (~80 s).
+
+The rules, committed and pushed before the run (`PREREGISTERED`):
+
+- **H1:** on `weekend_t3`, F1(w600 - w200) > 0 on average, better on >= 20/30 seeds, and a one-sided exact sign test
+  p < 0.05. Gaussian and t5 must be non-inferior (>= -0.01), and the t3 FAR must stay <= 0.0075.
+- **H2:** slice 6's guardrail under the window H1 picks.
+- **Expectation** (dev seeds 156-158: t3 better on 1 of 3, mean -0.014): H1 fails; H2 fails.
+
+| scenario | event F1 w200 / w600 | seeds better | precision | recall | test FAR | threshold | scale CV |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| weekend | 0.843 / 0.835 | 13/30 | 0.850 / 0.877 | 0.852 / 0.810 | 0.0062 / 0.0058 | 2.94 / 2.96 | 0.185 / 0.086 |
+| weekend_t3 | 0.710 / 0.735 | 18/30 | 0.733 / 0.754 | 0.712 / 0.735 | 0.0056 / 0.0051 | 4.53 / 4.25 | 0.227 / 0.100 |
+| weekend_t5 | 0.766 / 0.799 | 23/30 | 0.784 / 0.837 | 0.774 / 0.777 | 0.0056 / 0.0047 | 3.57 / 3.48 | 0.206 / 0.093 |
+
+- **H1 fails, so robust_z keeps window 200.** On t3 the mean gain is +0.025, but w600 is better on only 18/30
+  seeds (bar 20; sign test p = 0.181). Gaussian -0.009 (non-inferior), t5 +0.033, t3 FAR 0.0051.
+- **H2 fails** with margin -0.033 at w200.
+- The expectation held on both decisions, but its dev-seed sign was wrong. The mean effect is positive on both
+  heavy-tailed streams, and three seeds could not show that.
+- The scale's coefficient of variation on normal test points (reported, not decided) halves on every stream, as
+  the sqrt(3) argument predicts.
+
+### Post-hoc reading (decides nothing; `python scripts/run_slice13.py --posthoc`, `artifacts/slice13_posthoc.csv`)
+
+| scenario | F1 change w600 - w200 | bootstrap 95% CI | precision change | recall change | threshold change |
+| --- | ---: | --- | ---: | ---: | ---: |
+| weekend | -0.009 | [-0.027, 0.010] | +0.027 | -0.042 | +0.01 |
+| weekend_t3 | +0.025 | [0.001, 0.048] | +0.020 | +0.023 | -0.28 |
+| weekend_t5 | +0.033 | [0.015, 0.052] | +0.054 | +0.003 | -0.09 |
+
+- The paired CIs exclude zero on both heavy-tailed streams. The sign-test bar measures how often w600 wins, not
+  by how much, and on t3 the wins are larger than the losses. This is the first residual-tail lever in slices 6-13
+  with a CI clear of zero on t3. It is still not a pass: the decision rule was the sign test.
+- On t3 both precision and recall rise, and the 0.5% threshold drops by 0.28: a steadier scale lets the
+  calibration quantile sit lower. On Gaussian noise the longer window trades recall for precision.
+- Under w600, slice 6's guardrail line would be met by +0.00004. That is only because Gaussian F1 falls while t3
+  rises, so it is a coincidence of two moves, not a fix.
+
+### Weaknesses
+
+- One alternative value (600) and one stream family. The post-hoc CI suggests a real but small t3 effect, which a
+  sign test over 30 seeds cannot confirm at this size. A follow-up would need its own pre-registered test, either on
+  a magnitude rule (paired CI or t-test) or with more seeds, plus a fix for the Gaussian recall loss (for example a
+  scale floor from the calibration window). It should not reuse seeds 900-929.
+- The scale CV is measured on normal test points only. How fast each window tracks the slow variance drift is not
+  measured separately.
 
 ## Slice 12 (t(5) replication of the longer memory): the gain does not replicate, ships OFF
 
@@ -81,7 +137,7 @@ The rules, committed before the run (`PREREGISTERED`):
 ### Weaknesses
 
 - One stream family and one alternative value (0.999); a value between (e.g. 0.998) is not tested and, given the
-  pooled CIs, is unlikely to be worth a slice of its own.
+  pooled CIs, is unlikely to be worth a slice of its own. (Slice 13 moved to the robust scale instead.)
 - The sign test ignores effect size. A one-sided paired t-test on the same 30 t5 seeds reads the same (p = 0.30;
   mean +0.007 against a per-seed sd of 0.070), but it was not the pre-registered rule.
 
