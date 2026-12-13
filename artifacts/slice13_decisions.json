@@ -1,0 +1,24 @@
+{
+  "preregistered": {
+    "H1_t3_scale_window": "robust_z's default trailing window switches 200 -> 600 iff, with the harm_dw3 residual (forgetting 0.995) and the calibration-window 0.5% quantile threshold over fresh seeds 900-929: on 'weekend_t3' mean event-F1(w600 - w200) > 0 with w600 better on >= 20 of 30 seeds AND a one-sided exact sign test (ties dropped) p < 0.05; AND non-inferiority on the other streams: mean event-F1(w600 - w200) >= -0.01 on Gaussian 'weekend' and on 'weekend_t5'; AND w600's mean false-alarm rate on normal 'weekend_t3' test points is <= 0.0075.",
+    "H2_guardrail": "Under the window H1 picks, robust_z mean F1 on 'weekend_t3' >= mean F1 on 'weekend' - 0.10.",
+    "expectation": "Written before the run, from dev seeds 156-158 (t3 better on 1 of 3, mean -0.014; Gaussian -0.018; t5 -0.028): H1 fails - the longer window helps some seeds and hurts others about equally - and H2 fails as in slices 6-12.",
+    "reported_not_decided": "event precision / recall per arm, thresholds and FARs; the scale's own variability (coefficient of variation of the robust scale on normal test points) per arm."
+  },
+  "decision": {
+    "H1": false,
+    "t3_f1_diff": 0.024530599214889804,
+    "t3_seeds_better": 18,
+    "t3_seeds_worse": 12,
+    "t3_sign_p": 0.18079730402678257,
+    "t3_w600_far": 0.005096066140404603,
+    "t3_w200_far": 0.005573379244783359,
+    "gauss_f1_diff": -0.008511379373144138,
+    "t5_f1_diff": 0.032999630191366466,
+    "arm": "w200",
+    "t3_f1": 0.7101271871843537,
+    "gauss_f1": 0.8431301882267946,
+    "guardrail_margin": -0.033003001042440916,
+    "H2": false
+  }
+}
