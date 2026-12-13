@@ -119,3 +119,25 @@ def decide(df: pd.DataFrame) -> dict:
             "t3_w200_far": float(t3.w200_far.mean()), "gauss_f1_diff": float(dg.mean()),
             "t5_f1_diff": float(d5.mean()), "arm": arm, "t3_f1": t3_f1, "gauss_f1": g_f1,
             "guardrail_margin": t3_f1 - (g_f1 - 0.10), "H2": bool(t3_f1 >= g_f1 - 0.10)}
+
+
+def posthoc(df: pd.DataFrame, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """Post-hoc, decides nothing: per stream, mean event-F1(w600 - w200) with a percentile bootstrap 95% CI over
+    the 30 seeds, the precision / recall / threshold / scale-noise changes behind it, and the guardrail margin each
+    arm would give (slice 6's line: t3 F1 - (Gaussian F1 - 0.10); the same value on every row)."""
+    rng = np.random.default_rng(seed)
+    m = df.groupby("scenario")[["w200_f1", "w600_f1"]].mean()
+    margins = {a: float(m.loc["weekend_t3", f"{a}_f1"] - (m.loc["weekend", f"{a}_f1"] - 0.10)) for a in ARMS}
+    rows = []
+    for sc, g in df.groupby("scenario", sort=True):
+        d = (g.w600_f1 - g.w200_f1).to_numpy()
+        boots = rng.choice(d, size=(n_boot, len(d)), replace=True).mean(axis=1)
+        lo, hi = np.percentile(boots, [2.5, 97.5])
+        rows.append({"scenario": sc, "n_seeds": len(d), "f1_diff": float(d.mean()), "ci_lo": float(lo),
+                     "ci_hi": float(hi), "better": int((d > 0).sum()), "worse": int((d < 0).sum()),
+                     "precision_diff": float((g.w600_precision - g.w200_precision).mean()),
+                     "recall_diff": float((g.w600_recall - g.w200_recall).mean()),
+                     "threshold_diff": float((g.w600_threshold - g.w200_threshold).mean()),
+                     "scale_cv_w200": float(g.w200_scale_cv.mean()), "scale_cv_w600": float(g.w600_scale_cv.mean()),
+                     "guardrail_margin_w200": margins["w200"], "guardrail_margin_w600": margins["w600"]})
+    return pd.DataFrame(rows)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run slice 13 (robust_z scale window 200 vs 600, 30 fresh seeds) -> artifacts/slice13_scale_window.csv and
-slice13_decisions.json."""
+slice13_decisions.json; --posthoc reads the committed csv -> artifacts/slice13_posthoc.csv."""
 
 from __future__ import annotations
 
@@ -14,7 +14,19 @@ sys.path.insert(0, str(ROOT / "src"))
 from anomaly_lite import slice13_eval as S  # noqa: E402
 
 
+def posthoc() -> int:
+    import pandas as pd
+
+    art = ROOT / "artifacts"
+    ph = S.posthoc(pd.read_csv(art / "slice13_scale_window.csv"))
+    ph.round(6).to_csv(art / "slice13_posthoc.csv", index=False)
+    print(ph.round(4).to_string(index=False))
+    return 0
+
+
 def main() -> int:
+    if "--posthoc" in sys.argv[1:]:
+        return posthoc()
     df = S.run_slice13_grid()
     out = ROOT / "artifacts"
     out.mkdir(exist_ok=True)
