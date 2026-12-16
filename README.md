@@ -31,11 +31,72 @@ python scripts/run_slice10.py            # slice 10 pooled after the weekly de-s
 python scripts/run_slice11.py            # slice 11 longer de-seasonaliser memory (~13 s)
 python scripts/run_slice12.py            # slice 12 t(5) replication of slice 11, 30 fresh seeds (~35 s; --posthoc <1 s)
 python scripts/run_slice13.py            # slice 13 robust_z scale window 200 vs 600, 30 fresh seeds (~80 s; --posthoc <1 s)
+python scripts/run_slice14.py            # slice 14 scale window 200 vs 600, magnitude rule, 60 fresh seeds (~95 s; --posthoc <1 s)
 ```
 
 CI: `.github/workflows/tests.yml` runs pytest on push / PR (Python 3.11 and 3.12).
 
 ---
+
+## Slice 14 (scale window, magnitude rule): the 600-point window passes on 60 fresh seeds and becomes robust_z's default
+
+Slice 13's weakness: the 600-point robust-scale window gave t(3) +0.025 event F1 with a paired CI clear of zero, but
+its bar was a sign test over 30 seeds. It named the follow-up: a pre-registered magnitude rule or more seeds, on
+seeds other than 900-929. Slice 14 does both and changes nothing else (slice 13's experiment function, the same arms,
+margin and FAR cap). Fresh seeds 1000-1059; `src/anomaly_lite/slice14_eval.py`, `python scripts/run_slice14.py`
+(~95 s).
+
+The rules, committed and pushed before the run (`PREREGISTERED`):
+
+- **H1:** on `weekend_t3`, mean F1(w600 - w200) > 0 and a one-sided paired t-test p < 0.05; Gaussian and t5
+  non-inferior on the mean (>= -0.01); t3 FAR <= 0.0075. If it passes, robust_z's default window becomes 600.
+- **H2:** slice 6's guardrail under the window H1 picks.
+- **Expectation** (from slice 13's spent seeds): t3 passes, Gaussian fails narrowly, so H1 fails; H2 fails.
+
+| scenario | event F1 w200 / w600 | seeds better / worse | precision | recall | test FAR | threshold |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| weekend | 0.842 / 0.835 | 33 / 27 | 0.864 / 0.861 | 0.840 / 0.827 | 0.0056 / 0.0059 | 3.01 / 2.91 |
+| weekend_t3 | 0.709 / 0.736 | 41 / 18 | 0.741 / 0.781 | 0.701 / 0.721 | 0.0057 / 0.0056 | 4.59 / 4.23 |
+| weekend_t5 | 0.783 / 0.797 | 37 / 23 | 0.833 / 0.836 | 0.756 / 0.779 | 0.0044 / 0.0052 | 3.63 / 3.38 |
+
+- **H1 passes, so robust_z's default window is now 600.** On t3 the mean gain is +0.027 (paired t-test p = 0.0017;
+  slice 13's sign test would also pass, 41 of 60 seeds better, p = 0.0019). Gaussian -0.008 (inside the 0.01
+  margin), t5 +0.014, t3 FAR 0.0056. Every earlier slice pins `window=200`, so their artifacts still reproduce.
+- **H2 passes for the first time in slices 6-14,** by +0.0011 (w200: -0.034). See the post-hoc: the pass needs the
+  Gaussian loss.
+- The expectation was wrong on H1: the Gaussian mean stayed inside the margin.
+
+### Post-hoc reading (decides nothing; `python scripts/run_slice14.py --posthoc`, `artifacts/slice14_posthoc.json`)
+
+| seeds | scenario | F1 change w600 - w200 | bootstrap 95% CI | precision change | recall change |
+| --- | --- | ---: | --- | ---: | ---: |
+| 60 (1000-1059) | weekend | -0.008 | [-0.023, 0.007] | -0.003 | -0.012 |
+| 60 (1000-1059) | weekend_t3 | +0.027 | [0.010, 0.044] | +0.040 | +0.020 |
+| 60 (1000-1059) | weekend_t5 | +0.014 | [0.001, 0.028] | +0.004 | +0.023 |
+| 90 (+ 900-929) | weekend | -0.008 | [-0.019, 0.003] | +0.007 | -0.022 |
+| 90 (+ 900-929) | weekend_t3 | +0.026 | [0.012, 0.040] | +0.033 | +0.021 |
+| 90 (+ 900-929) | weekend_t5 | +0.020 | [0.009, 0.032] | +0.021 | +0.016 |
+
+- The heavy-tail gain replicates: the CIs clear zero on t3 and t5, on the 60 fresh seeds and on all 90.
+- The Gaussian stream passes the pre-registered *mean* margin, but its CI reaches below -0.01 on both seed sets, so
+  non-inferiority is not shown by the CI. The loss is recall.
+- The guardrail margin moves from -0.034 to +0.0011 as the t3 gain (+0.027) plus the Gaussian loss (-0.008). With
+  Gaussian F1 unchanged it would be -0.0066: the pass is partly the Gaussian stream getting worse, not only t3
+  getting better.
+
+### Assumptions and limits
+
+- Synthetic weekly-dip streams only (Gaussian, t(5), t(3) noise with a slow variance drift); one residual
+  (`harm_dw3`, forgetting 0.995) and the calibration-window 0.5% quantile threshold.
+- The default changes for every stream, and the Gaussian stream pays about 0.008 F1 (recall) for the heavy-tail gain.
+- One alternative window (600). 1000 or a scale floor were not tried.
+
+### Weaknesses
+
+- Gaussian non-inferiority rests on the point estimate; a CI-based margin would not have passed.
+- The guardrail pass is +0.0011 and depends on the Gaussian loss, so it is not a fix of slice 6's heavy-tail gap.
+- Next: a scale floor from the calibration window (named in slice 13) to win the Gaussian recall back, pre-registered
+  with a CI-based non-inferiority bar on fresh seeds (not 900-929 or 1000-1059).
 
 ## Slice 13 (longer robust-scale window): a positive mean that misses the pre-registered bar, ships OFF
 
@@ -88,7 +149,8 @@ The rules, committed and pushed before the run (`PREREGISTERED`):
 - One alternative value (600) and one stream family. The post-hoc CI suggests a real but small t3 effect, which a
   sign test over 30 seeds cannot confirm at this size. A follow-up would need its own pre-registered test, either on
   a magnitude rule (paired CI or t-test) or with more seeds, plus a fix for the Gaussian recall loss (for example a
-  scale floor from the calibration window). It should not reuse seeds 900-929.
+  scale floor from the calibration window). It should not reuse seeds 900-929. (Slice 14, above: the magnitude rule on 60 fresh seeds
+  passes and 600 becomes the default.)
 - The scale CV is measured on normal test points only. How fast each window tracks the slow variance drift is not
   measured separately.
 
