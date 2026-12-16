@@ -17,8 +17,14 @@ def test_protocol_fixed():
     assert not set(S.EVAL_SEEDS) & used and not set(S.DEV_SEEDS) & used
 
 
-def test_shipped_default_window_is_the_baseline():
-    assert RobustZDetector().window == S.ARMS["w200"]
+def test_baseline_arm_is_pinned_and_slice14_moved_the_default():
+    # slice 13 ran with the then-default 200 pinned explicitly; slice 14's H1 pass moved the default to 600
+    import json
+    from pathlib import Path
+
+    dec = json.loads((Path(__file__).resolve().parents[1] / "artifacts" / "slice14_decisions.json").read_text())
+    assert dec["decision"]["H1"] and RobustZDetector().window == S.ARMS[dec["decision"]["arm"]] == 600
+    assert RobustZDetector(window=S.ARMS["w200"]).min_periods == 50
 
 
 def test_scale_matches_the_detector():
