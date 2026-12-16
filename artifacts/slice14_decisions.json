@@ -1,0 +1,32 @@
+{
+  "preregistered": {
+    "H1_t3_magnitude": "robust_z's default trailing window switches 200 -> 600 iff, with slice 13's harness over fresh seeds 1000-1059: on 'weekend_t3' mean event-F1(w600 - w200) > 0 AND a one-sided paired t-test (H_a: mean > 0) gives p < 0.05; AND mean event-F1(w600 - w200) >= -0.01 on Gaussian 'weekend' and on 'weekend_t5'; AND w600's mean false-alarm rate on normal 'weekend_t3' test points is <= 0.0075.",
+    "H2_guardrail": "Under the window H1 picks, robust_z mean F1 on 'weekend_t3' >= mean F1 on 'weekend' - 0.10.",
+    "expectation": "Written before the run from slice 13's seeds 900-929 (t3 +0.025, CI [0.001, 0.048]; Gaussian -0.009, CI [-0.027, 0.010]; t5 +0.033): the t3 t-test passes with 60 seeds if the effect is real (about +0.02), and the Gaussian non-inferiority is a coin flip because slice 13's mean sat 0.001 inside the margin. Guess: t3 passes, Gaussian fails narrowly, so H1 fails and robust_z keeps window 200; H2 fails as in slices 6-13.",
+    "reported_not_decided": "the sign-test count on t3 (slice 13's rule), precision / recall / threshold / FAR per arm, and a pooled 90-seed reading with slice 13's seeds in the post-hoc."
+  },
+  "decision": {
+    "H1": true,
+    "checks": {
+      "t3_mean_up": true,
+      "t3_ttest": true,
+      "gauss_noninferior": true,
+      "t5_noninferior": true,
+      "t3_far_cap": true
+    },
+    "t3_f1_diff": 0.02709565233280682,
+    "t3_ttest_p": 0.0017423591638655559,
+    "t3_seeds_better": 41,
+    "t3_seeds_worse": 18,
+    "t3_sign_p": 0.0018968528176858037,
+    "t3_w600_far": 0.005592041061379691,
+    "t3_w200_far": 0.005667601392793076,
+    "gauss_f1_diff": -0.007744004475014913,
+    "t5_f1_diff": 0.013847799126939082,
+    "arm": "w600",
+    "t3_f1": 0.7356805956134188,
+    "gauss_f1": 0.8345625555086212,
+    "guardrail_margin": 0.0011180401047975463,
+    "H2": true
+  }
+}
