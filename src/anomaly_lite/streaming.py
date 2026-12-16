@@ -166,9 +166,13 @@ class CUSUMDetector:
 
 
 class RobustZDetector:
-    """Median/MAD z-score over a strictly trailing window (current point excluded)."""
+    """Median/MAD z-score over a strictly trailing window (current point excluded).
 
-    def __init__(self, window: int = 200, min_periods: Optional[int] = None,
+    The default window is 600 since slice 14 (pre-registered magnitude rule on fresh seeds 1000-1059: t(3) event F1
+    +0.027, paired t-test p = 0.0017, Gaussian -0.008 inside the 0.01 margin); slices 2-13 pin ``window=200``.
+    """
+
+    def __init__(self, window: int = 600, min_periods: Optional[int] = None,
                  missing: str = "raise") -> None:
         if window < 3:
             raise ValueError("window must be >= 3")

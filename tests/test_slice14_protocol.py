@@ -35,3 +35,14 @@ def test_decision_reads_magnitude_not_counts():
     assert not S.decide(_toy(big, d5=-0.02))["H1"]
     assert not S.decide(_toy(big, far=0.009))["checks"]["t3_far_cap"]
     assert S.decide(_toy(big, dg=-0.0099))["checks"]["gauss_noninferior"]  # just inside the margin
+
+
+def test_default_window_follows_the_recorded_decision():
+    import json
+    from pathlib import Path
+
+    from anomaly_lite.streaming import RobustZDetector
+
+    dec = json.loads((Path(__file__).resolve().parents[1] / "artifacts" / "slice14_decisions.json").read_text())
+    assert RobustZDetector().window == S.ARMS[dec["decision"]["arm"]]
+    assert RobustZDetector().min_periods == 150
