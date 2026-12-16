@@ -77,3 +77,31 @@ def decide(df: pd.DataFrame) -> dict:
             "t3_sign_p": sign_test_p(d3), "t3_w600_far": far, "t3_w200_far": float(t3.w200_far.mean()),
             "gauss_f1_diff": float(dg.mean()), "t5_f1_diff": float(d5.mean()), "arm": arm, "t3_f1": t3_f1,
             "gauss_f1": g_f1, "guardrail_margin": t3_f1 - (g_f1 - 0.10), "H2": bool(t3_f1 >= g_f1 - 0.10)}
+
+
+def posthoc(df14: pd.DataFrame, df13: pd.DataFrame, n_boot: int = 5000, seed: int = 0) -> dict:
+    """Post-hoc, decides nothing: (a) per stream, mean event-F1(w600 - w200) with a percentile bootstrap 95% CI on
+    slice 14's 60 seeds and pooled with slice 13's 30 (90 seeds), plus precision / recall changes; (b) the guardrail
+    margin under w600 split into the t3 gain and the Gaussian loss, and the margin w600 would give if Gaussian F1 had
+    stayed at its w200 level."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for name, df in (("slice14", df14), ("pooled90", pd.concat([df13, df14], ignore_index=True))):
+        for sc, g in df.groupby("scenario", sort=True):
+            d = (g.w600_f1 - g.w200_f1).to_numpy()
+            boots = rng.choice(d, size=(n_boot, len(d)), replace=True).mean(axis=1)
+            lo, hi = np.percentile(boots, [2.5, 97.5])
+            rows.append({"seeds": name, "scenario": sc, "n_seeds": len(d), "f1_diff": float(d.mean()),
+                         "ci_lo": float(lo), "ci_hi": float(hi),
+                         "precision_diff": float((g.w600_precision - g.w200_precision).mean()),
+                         "recall_diff": float((g.w600_recall - g.w200_recall).mean())})
+    m = df14.groupby("scenario")[["w200_f1", "w600_f1"]].mean()
+    t3_gain = float(m.loc["weekend_t3", "w600_f1"] - m.loc["weekend_t3", "w200_f1"])
+    g_loss = float(m.loc["weekend", "w600_f1"] - m.loc["weekend", "w200_f1"])
+    margin = lambda t3, g: float(t3 - (g - 0.10))  # noqa: E731
+    return {"table": rows,
+            "guardrail": {"margin_w200": margin(m.loc["weekend_t3", "w200_f1"], m.loc["weekend", "w200_f1"]),
+                          "margin_w600": margin(m.loc["weekend_t3", "w600_f1"], m.loc["weekend", "w600_f1"]),
+                          "t3_gain": t3_gain, "gauss_change": g_loss,
+                          "margin_w600_if_gauss_unchanged": margin(m.loc["weekend_t3", "w600_f1"],
+                                                                   m.loc["weekend", "w200_f1"])}}
